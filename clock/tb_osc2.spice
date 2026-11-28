@@ -1,0 +1,26 @@
+* testbench for the netlist drawn in xschem (osc2.sch)
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.temp 27
+Vdd vdd 0 1.25
+Ib vdd nb 1n
+Bch vdd cap I='v(sout)>0.625 ? 4.5e-9 : 0'
+Bdis cap 0 I='v(sout)>0.625 ? 0 : 4.5e-9'
+.ic v(cap)=0
+.include /foss/designs/osc/osc2_core.txt
+.control
+tran 0.2u 10m 0 0.2u
+meas tran t1 when v(out)=0.625 rise=6
+meas tran t2 when v(out)=0.625 rise=7
+meas tran tf when v(out)=0.625 fall=6
+meas tran vomax max v(out) from=4m to=10m
+meas tran vomin min v(out) from=4m to=10m
+meas tran iavg avg i(vdd) from=4m to=10m
+let freq = 1/(t2-t1)
+let duty = 100*(tf-t1)/(t2-t1)
+let pw = -iavg*1.25*1e9
+let vhi = vomax
+let vlo = vomin
+echo RESULT f_Hz $&freq duty_pct $&duty power_nW $&pw vomax $&vhi vomin $&vlo
+quit
+.endc
+.end

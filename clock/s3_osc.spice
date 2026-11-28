@@ -1,0 +1,38 @@
+* S3 relaxation oscillator, tuned to 2 kHz, charge current from supply
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.temp 27
+Vdd vdd 0 1.25
+* capacitor, charge from vdd, discharge to ground (ideal 3.9 nA)
+Ccap cap 0 1p
+Bch vdd cap I='v(sout)>0.625 ? 3.9e-9 : 0'
+Bdis cap 0 I='v(sout)>0.625 ? 0 : 3.9e-9'
+.ic v(cap)=0
+* ideal 1 nA bias and mirrors (starving pipes)
+Ib vdd nb 1n
+XNB nb nb 0 0 sky130_fd_pr__nfet_01v8 W=1 L=2 m=1
+XNF gs nb 0 0 sky130_fd_pr__nfet_01v8 W=1 L=2 m=1
+XNM pb nb 0 0 sky130_fd_pr__nfet_01v8 W=1 L=2 m=1
+XPB pb pb vdd vdd sky130_fd_pr__pfet_01v8 W=2 L=2 m=1
+XPH vs pb vdd vdd sky130_fd_pr__pfet_01v8 W=2 L=2 m=1
+* 6T Schmitt trigger, main stacks starved (gs and vs)
+XN1 mn cap gs 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+XN2 sout cap mn 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+XN3 vdd sout mn 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+XP1 mp cap vs vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+XP2 sout cap mp vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+XP3 0 sout mp vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+* output inverter
+XPO out sout vdd vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+XNO out sout 0 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+.control
+tran 0.2u 10m 0 0.2u
+meas tran t1 when v(out)=0.625 rise=6
+meas tran t2 when v(out)=0.625 rise=7
+meas tran tf when v(out)=0.625 fall=6
+meas tran vcmax max v(cap) from=4m to=10m
+meas tran vcmin min v(cap) from=4m to=10m
+meas tran vomax max v(out) from=4m to=10m
+meas tran vomin min v(out) from=4m to=10m
+meas tran iavg avg i(vdd) from=4m to=10m
+.endc
+.end

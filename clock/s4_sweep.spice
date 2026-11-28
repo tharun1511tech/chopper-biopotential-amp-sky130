@@ -1,0 +1,61 @@
+* S4 supply and temperature sweeps, ideal 4.5 nA and 1 nA sources
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.param vsup=1.25
+.param tc=27
+.temp {tc}
+Vdd vdd 0 {vsup}
+* capacitor, charge from vdd, discharge to ground (ideal 4.5 nA)
+Ccap cap 0 1p
+Bch vdd cap I='v(sout)>v(vdd)/2 ? 4.5e-9 : 0'
+Bdis cap 0 I='v(sout)>v(vdd)/2 ? 0 : 4.5e-9'
+.ic v(cap)=0
+* ideal 1 nA bias and mirrors (starving pipes)
+Ib vdd nb 1n
+XNB nb nb 0 0 sky130_fd_pr__nfet_01v8 W=1 L=2 m=1
+XNF gs nb 0 0 sky130_fd_pr__nfet_01v8 W=1 L=2 m=1
+XNM pb nb 0 0 sky130_fd_pr__nfet_01v8 W=1 L=2 m=1
+XPB pb pb vdd vdd sky130_fd_pr__pfet_01v8 W=2 L=2 m=1
+XPH vs pb vdd vdd sky130_fd_pr__pfet_01v8 W=2 L=2 m=1
+* 6T Schmitt trigger, main stacks starved (gs and vs)
+XN1 mn cap gs 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+XN2 sout cap mn 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+XN3 vdd sout mn 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+XP1 mp cap vs vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+XP2 sout cap mp vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+XP3 0 sout mp vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+* output inverter
+XPO out sout vdd vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+XNO out sout 0 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+.control
+echo SUPPLY SWEEP at 27 C
+foreach sup 1.0 1.1 1.2 1.25 1.3 1.4
+alterparam vsup = $sup
+alterparam tc = 27
+reset
+tran 0.2u 10m 0 0.2u
+meas tran t1 when v(out)=0.45 rise=6
+meas tran t2 when v(out)=0.45 rise=7
+meas tran tf when v(out)=0.45 fall=6
+meas tran iavg avg i(vdd) from=4m to=10m
+let f = 1/(t2-t1)
+let duty = 100*(tf-t1)/(t2-t1)
+let pw = -iavg*$sup*1e9
+echo RESULT sup $sup f_Hz $&f duty_pct $&duty power_nW $&pw
+end
+echo TEMPERATURE SWEEP at 1.25 V
+foreach t -20 0 27 55 85
+alterparam vsup = 1.25
+alterparam tc = $t
+reset
+tran 0.2u 10m 0 0.2u
+meas tran t1 when v(out)=0.45 rise=6
+meas tran t2 when v(out)=0.45 rise=7
+meas tran tf when v(out)=0.45 fall=6
+meas tran iavg avg i(vdd) from=4m to=10m
+let f = 1/(t2-t1)
+let duty = 100*(tf-t1)/(t2-t1)
+let pw = -iavg*1.25*1e9
+echo RESULT temp $t f_Hz $&f duty_pct $&duty power_nW $&pw
+end
+.endc
+.end

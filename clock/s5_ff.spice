@@ -1,0 +1,51 @@
+* S5 corners and cold start, ideal 4.5 nA and 1 nA sources
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice ff
+.temp 27
+Vdd vdd 0 1.25
+* capacitor, charge from vdd, discharge to ground (ideal 4.5 nA)
+Ccap cap 0 1p
+Bch vdd cap I='v(sout)>0.625 ? 4.5e-9 : 0'
+Bdis cap 0 I='v(sout)>0.625 ? 0 : 4.5e-9'
+.ic v(cap)=0
+* ideal 1 nA bias and mirrors (starving pipes)
+Ib vdd nb 1n
+XNB nb nb 0 0 sky130_fd_pr__nfet_01v8 W=1 L=2 m=1
+XNF gs nb 0 0 sky130_fd_pr__nfet_01v8 W=1 L=2 m=1
+XNM pb nb 0 0 sky130_fd_pr__nfet_01v8 W=1 L=2 m=1
+XPB pb pb vdd vdd sky130_fd_pr__pfet_01v8 W=2 L=2 m=1
+XPH vs pb vdd vdd sky130_fd_pr__pfet_01v8 W=2 L=2 m=1
+* 6T Schmitt trigger, main stacks starved (gs and vs)
+XN1 mn cap gs 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+XN2 sout cap mn 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+XN3 vdd sout mn 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+XP1 mp cap vs vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+XP2 sout cap mp vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+XP3 0 sout mp vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+* output inverter
+XPO out sout vdd vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+XNO out sout 0 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+.control
+tran 0.2u 10m 0 0.2u
+meas tran t1 when v(out)=0.625 rise=6
+meas tran t2 when v(out)=0.625 rise=7
+meas tran tf when v(out)=0.625 fall=6
+meas tran vomax max v(out) from=4m to=10m
+meas tran vomin min v(out) from=4m to=10m
+meas tran iavg avg i(vdd) from=4m to=10m
+let f = 1/(t2-t1)
+let duty = 100*(tf-t1)/(t2-t1)
+let pw = -iavg*1.25*1e9
+let vhi = vomax
+let vlo = vomin
+echo RESULT normal f_Hz $&f duty_pct $&duty power_nW $&pw vomax $&vhi vomin $&vlo
+reset
+tran 0.2u 10m 0 0.2u uic
+meas tran u1 when v(out)=0.625 rise=6
+meas tran u2 when v(out)=0.625 rise=7
+meas tran uf when v(out)=0.625 fall=6
+let fcold = 1/(u2-u1)
+let dcold = 100*(uf-u1)/(u2-u1)
+echo RESULT coldstart f_Hz $&fcold duty_pct $&dcold
+quit
+.endc
+.end

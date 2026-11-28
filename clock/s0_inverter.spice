@@ -1,0 +1,13 @@
+* S0 inverter flip point check
+.lib /foss/pdks/sky130A/libs.tech/ngspice/sky130.lib.spice tt
+.temp 27
+Vdd vdd 0 1.25
+Vin in 0 0
+XP1 out in vdd vdd sky130_fd_pr__pfet_01v8 W=2 L=0.5 m=1
+XN1 out in 0 0 sky130_fd_pr__nfet_01v8 W=1 L=0.5 m=1
+.control
+dc Vin 0 1.25 0.005
+meas dc vtrip when v(out)=0.625 cross=1
+meas dc ipk min i(vdd)
+.endc
+.end
